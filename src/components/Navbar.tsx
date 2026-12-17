@@ -164,6 +164,11 @@ export default function Navbar() {
                       <Link href="/chat" onClick={() => setUserOpen(false)} className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors">
                         <ChatBubbleLeftRightIcon className="h-4 w-4 text-gray-400" /> Chat Admin
                       </Link>
+                      {session.user?.role === 'ADMIN' && (
+                        <Link href="/admin" onClick={() => setUserOpen(false)} className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50 transition-colors border-t border-gray-100 mt-1">
+                          <Squares2X2Icon className="h-4 w-4" /> Dashboard Admin
+                        </Link>
+                      )}
                     </div>
                   )}
                 </div>
@@ -213,6 +218,12 @@ export default function Navbar() {
                 {label}
               </Link>
             ))}
+            {session?.user?.role === 'ADMIN' && (
+              <Link href="/admin" onClick={() => setMobileOpen(false)}
+                className="block px-3 py-2.5 text-sm font-semibold text-red-600 rounded-lg hover:bg-red-50 transition-colors">
+                Dashboard Admin
+              </Link>
+            )}
           </div>
           <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Kategori</p>
           <div className="space-y-0.5 mb-4">
