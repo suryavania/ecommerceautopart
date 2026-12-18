@@ -10,6 +10,7 @@ import Link from 'next/link'
 import { useCartStore } from '@/store/cartStore'
 import { formatRupiah } from '@/lib/utils'
 import { Product } from '@/types'
+import Recommendations from '@/components/Recommendations'
 
 export default function ProductDetailPage() {
   const params = useParams()
@@ -115,6 +116,7 @@ export default function ProductDetailPage() {
           </div>
         </div>
       </div>
+      <Recommendations productIds={[product.id]} title="Sering dibeli bersama produk ini" subtitle="Pelanggan yang membeli produk ini juga membeli:" />
     </div>
   )
 }
