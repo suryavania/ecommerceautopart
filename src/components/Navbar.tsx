@@ -53,17 +53,6 @@ export default function Navbar() {
 
   return (
     <header className={`sticky top-0 z-50 bg-white transition-shadow ${scrolled ? 'shadow-md' : 'shadow-sm'}`}>
-      {/* Promo bar */}
-      <div className="bg-gradient-to-r from-red-700 to-red-600 text-white text-xs py-1.5 text-center font-medium">
-        <span className="inline-flex items-center gap-1.5">
-          <TruckIcon className="h-3.5 w-3.5 inline" />
-          Gratis Ongkir pembelian di atas Rp 500.000
-          &nbsp;|&nbsp;
-          <ShieldCheckIcon className="h-3.5 w-3.5 inline" />
-          Garansi Produk Original
-        </span>
-      </div>
-
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center h-16 gap-3">
 

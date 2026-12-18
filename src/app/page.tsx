@@ -63,11 +63,6 @@ export default async function HomePage() {
 
             {/* Kiri: Teks */}
             <div className="flex-1 text-center lg:text-left">
-              <div className="inline-flex items-center gap-2 bg-red-600/20 border border-red-500/30 text-red-300 text-xs font-bold px-4 py-2 rounded-full uppercase tracking-widest mb-6">
-                <div className="w-2 h-2 bg-red-400 rounded-full animate-pulse" />
-                Principal Distributor Sparepart Indonesia
-              </div>
-
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black leading-[1.05] mb-5 tracking-tight">
                 AutoPart —<br />
                 <span className="text-red-500">Sparepart</span><br />
