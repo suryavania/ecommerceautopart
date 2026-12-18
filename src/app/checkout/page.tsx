@@ -11,6 +11,7 @@ import { MapPinIcon, PhoneIcon } from '@heroicons/react/24/outline'
 import { useCartStore } from '@/store/cartStore'
 import { formatRupiah } from '@/lib/utils'
 import { BCAIcon, MandiriIcon, BNIIcon, CODIcon, QRISIcon } from '@/components/PaymentIcons'
+import Recommendations from '@/components/Recommendations'
 
 const PROVINCES = ['Aceh','Bali','Banten','Bengkulu','DI Yogyakarta','DKI Jakarta','Gorontalo','Jambi','Jawa Barat','Jawa Tengah','Jawa Timur','Kalimantan Barat','Kalimantan Selatan','Kalimantan Tengah','Kalimantan Timur','Kalimantan Utara','Kepulauan Bangka Belitung','Kepulauan Riau','Lampung','Maluku','Maluku Utara','Nusa Tenggara Barat','Nusa Tenggara Timur','Papua','Papua Barat','Riau','Sulawesi Barat','Sulawesi Selatan','Sulawesi Tengah','Sulawesi Tenggara','Sulawesi Utara','Sumatera Barat','Sumatera Selatan','Sumatera Utara']
 
@@ -303,6 +304,7 @@ export default function CheckoutPage() {
           </div>
         </div>
       </div>
+      <Recommendations productIds={items.map((i) => i.product.id)} />
     </div>
   )
 }
