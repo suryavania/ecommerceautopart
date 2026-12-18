@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { TrashIcon, ShoppingBagIcon } from '@heroicons/react/24/outline'
 import { useCartStore } from '@/store/cartStore'
 import { formatRupiah } from '@/lib/utils'
+import Recommendations from '@/components/Recommendations'
 
 const ONGKIR = 25000
 
@@ -104,6 +105,7 @@ export default function CartPage() {
           </div>
         </div>
       </div>
+      <Recommendations productIds={items.map((i) => i.product.id)} />
     </div>
   )
 }
