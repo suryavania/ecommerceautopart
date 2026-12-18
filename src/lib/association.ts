@@ -36,7 +36,7 @@ async function getRecommendationModel() {
   const { rules } = runApriori(transactions, REC_MIN_SUPPORT, REC_MIN_CONFIDENCE, 3)
 
   const counts = new Map<number, number>()
-  for (const t of transactions) for (const id of new Set(t)) counts.set(id, (counts.get(id) ?? 0) + 1)
+  for (const t of transactions) for (const id of Array.from(new Set(t))) counts.set(id, (counts.get(id) ?? 0) + 1)
   const popular = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]).map(([id]) => id)
 
   cache = { at: Date.now(), rules, popular }
