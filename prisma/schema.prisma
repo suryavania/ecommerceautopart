@@ -23,6 +23,7 @@ model User {
 
   orders       Order[]
   chatMessages ChatMessage[]
+  addresses    Address[]
 
   @@map("users")
 }
@@ -120,4 +121,24 @@ model ChatMessage {
 enum ChatSender {
   USER
   ADMIN
+}
+
+// ADDRESSES: buku alamat pelanggan (bisa lebih dari satu per pengguna)
+model Address {
+  id            Int      @id @default(autoincrement())
+  userId        Int
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label         String   @default("Rumah")
+  recipientName String
+  phone         String
+  address       String   @db.Text
+  city          String
+  province      String
+  postalCode    String
+  isDefault     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([userId])
+  @@map("addresses")
 }

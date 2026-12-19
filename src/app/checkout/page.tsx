@@ -11,6 +11,7 @@ import { MapPinIcon, PhoneIcon } from '@heroicons/react/24/outline'
 import { useCartStore } from '@/store/cartStore'
 import { formatRupiah } from '@/lib/utils'
 import { BCAIcon, MandiriIcon, BNIIcon, CODIcon, QRISIcon } from '@/components/PaymentIcons'
+import SavedAddressPicker from '@/components/SavedAddressPicker'
 import Recommendations from '@/components/Recommendations'
 
 const PROVINCES = ['Aceh','Bali','Banten','Bengkulu','DI Yogyakarta','DKI Jakarta','Gorontalo','Jambi','Jawa Barat','Jawa Tengah','Jawa Timur','Kalimantan Barat','Kalimantan Selatan','Kalimantan Tengah','Kalimantan Timur','Kalimantan Utara','Kepulauan Bangka Belitung','Kepulauan Riau','Lampung','Maluku','Maluku Utara','Nusa Tenggara Barat','Nusa Tenggara Timur','Papua','Papua Barat','Riau','Sulawesi Barat','Sulawesi Selatan','Sulawesi Tengah','Sulawesi Tenggara','Sulawesi Utara','Sumatera Barat','Sumatera Selatan','Sumatera Utara']
@@ -111,6 +112,7 @@ export default function CheckoutPage() {
                 <TruckIcon className="h-5 w-5 text-red-600" />
                 <h2 className="font-black text-gray-900 text-lg">Detail Pengiriman</h2>
               </div>
+              <SavedAddressPicker current={shipping} onSelect={(a) => setShipping(a)} />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {[
                   { key: 'recipientName', label: 'Nama Penerima', placeholder: 'Nama lengkap penerima', col: 2 },

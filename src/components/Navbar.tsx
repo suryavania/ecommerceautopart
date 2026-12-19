@@ -147,6 +147,9 @@ export default function Navbar() {
                       <Link href="/profile" onClick={() => setUserOpen(false)} className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors">
                         <UserCircleIcon className="h-4 w-4 text-gray-400" /> Profil Saya
                       </Link>
+                      <Link href="/profile/addresses" onClick={() => setUserOpen(false)} className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors">
+                        <HomeIcon className="h-4 w-4 text-gray-400" /> Alamat Saya
+                      </Link>
                       <Link href="/orders" onClick={() => setUserOpen(false)} className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors">
                         <ClipboardDocumentListIcon className="h-4 w-4 text-gray-400" /> Pesanan Saya
                       </Link>
