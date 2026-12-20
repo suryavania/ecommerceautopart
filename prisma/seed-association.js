@@ -1,5 +1,10 @@
 // prisma/seed-association.js
-// Membuat data dummy (pelanggan + pesanan) agar analisis asosiasi punya bahan.
+// Membuat data dummy (pelanggan + pesanan) agar analisis asosiasi, forecasting,
+// K-Means (segmentasi pelanggan) dan Naive Bayes (risiko batal) punya bahan.
+//
+// Versi 2: riwayat 1 tahun dengan tren naik + pola mingguan + pola bulanan, dan pembatalan
+// lebih sering terjadi pada COD, belanja besar, dan tujuan luar Jawa (supaya Naive Bayes punya pola).
+// Keranjang belanja (untuk Apriori) tetap sama seperti versi 1.
 //
 //   node prisma/seed-association.js          -> hapus dummy lama lalu buat yang baru
 //   node prisma/seed-association.js hapus    -> hanya hapus semua data dummy
@@ -9,7 +14,8 @@
 
 const DOMAIN = '@dummy.autopart.id'
 const USER_COUNT = 60
-const ORDER_COUNT = 400
+const ORDER_COUNT = 900
+const HISTORY_DAYS = 365
 const ONGKIR = 25000
 
 // Pola belanja yang masuk akal untuk toko sparepart: bobot + daftar [slug, peluang ikut]
@@ -58,9 +64,40 @@ function weighted(rand, list) {
   return list[list.length - 1]
 }
 
+// Bobot peluang sebuah hari: tren naik + pola mingguan + pola bulanan.
+// daysAgo = 1 berarti kemarin. Hari kerja lebih ramai daripada akhir pekan.
+const WEEKDAY_W = [0.55, 1.15, 1.1, 1.0, 1.0, 1.05, 0.7] // indeks 0 = Minggu
+function dayWeight(daysAgo, now) {
+  const d = new Date(now - daysAgo * 86400000 + 7 * 3600000) // WIB
+  const trend = 1 + 1.4 * (1 - daysAgo / HISTORY_DAYS)
+  const weekly = WEEKDAY_W[d.getUTCDay()]
+  const monthly = 1 + 0.25 * Math.sin((2 * Math.PI * d.getUTCDate()) / 30) // gajian di awal/akhir bulan
+  return trend * weekly * monthly
+}
+
+function pickDaysAgo(rand2, now) {
+  const max = 1.4 + 1 + 0.25 + 0.5
+  for (let t = 0; t < 1000; t++) {
+    const d = Math.floor(rand2() * HISTORY_DAYS) + 1
+    if (rand2() * max * 1.3 <= dayWeight(d, now)) return d
+  }
+  return 1
+}
+
+// Peluang batal: dasar kecil, naik untuk COD, belanja besar, dan tujuan jauh.
+function cancelProbability(payment, subtotal, province) {
+  let p = 0.04
+  if (payment === 'cod') p += 0.30
+  if (subtotal >= 500000) p += 0.15
+  if (['Sumatera Utara', 'Sulawesi Selatan', 'Bali'].indexOf(province) >= 0) p += 0.15
+  else if (province !== 'Jawa Tengah') p += 0.05
+  return Math.min(p, 0.6)
+}
+
 // Membuat daftar pesanan dummy: [{ userIdx, daysAgo, slugs: [slug, ...] }]
-function generatePlan(seed = 2026) {
+function generatePlan(seed = 2026, nowMs = Date.now()) {
   const rand = mulberry32(seed)
+  const rand2 = mulberry32(seed + 77) // aliran acak terpisah untuk tanggal & status
   const users = []
   for (let i = 0; i < USER_COUNT; i++) {
     const first = FIRST[Math.floor(rand() * FIRST.length)]
@@ -88,11 +125,12 @@ function generatePlan(seed = 2026) {
     if (slugs.size === 0) slugs.add(EXTRA_POOL[Math.floor(rand() * EXTRA_POOL.length)])
     orders.push({
       userIdx,
-      daysAgo: Math.floor(rand() * 180) + 1,
+      daysAgo: (rand(), pickDaysAgo(rand2, nowMs)),
       minutes: Math.floor(rand() * 600) + 480,
       slugs: Array.from(slugs),
       payment: PAYMENTS[Math.floor(rand() * PAYMENTS.length)],
-      statusRoll: rand(),
+      statusRoll: (rand(), rand2()),
+      cancelRoll: rand2(),
       qtyRolls: Array.from(slugs).map(() => rand()),
       phone: '08' + String(Math.floor(rand() * 1e10)).padStart(10, '0'),
       street: STREETS[Math.floor(rand() * STREETS.length)] + ' No. ' + (Math.floor(rand() * 90) + 1),
@@ -101,18 +139,14 @@ function generatePlan(seed = 2026) {
   return { users, orders }
 }
 
-function pickStatus(daysAgo, roll) {
-  if (daysAgo > 30) {
-    if (roll < 0.88) return 'DELIVERED'
-    if (roll < 0.96) return 'CANCELLED'
-    return 'SHIPPED'
-  }
+function pickStatus(daysAgo, roll, cancelRoll, cancelP) {
+  if (cancelRoll < cancelP) return 'CANCELLED'
+  if (daysAgo > 30) return roll < 0.96 ? 'DELIVERED' : 'SHIPPED'
   if (roll < 0.10) return 'PENDING'
   if (roll < 0.25) return 'PAID'
   if (roll < 0.45) return 'PROCESSING'
   if (roll < 0.70) return 'SHIPPED'
-  if (roll < 0.95) return 'DELIVERED'
-  return 'CANCELLED'
+  return 'DELIVERED'
 }
 
 function quantityFor(slug, roll) {
@@ -158,8 +192,8 @@ async function main() {
     }
 
     // 3. Susun rencana, lalu buat pelanggan
-    const plan = generatePlan()
     const now = Date.now()
+    const plan = generatePlan(2026, now)
     const day = 86400000
     const firstOrderDay = new Array(USER_COUNT).fill(0)
     plan.orders.forEach((o) => { firstOrderDay[o.userIdx] = Math.max(firstOrderDay[o.userIdx], o.daysAgo) })
@@ -189,7 +223,7 @@ async function main() {
       })
       const subtotal = items.reduce((s, it) => s + it.price * it.quantity, 0)
       const total = subtotal + (subtotal >= 500000 ? 0 : ONGKIR)
-      const status = pickStatus(o.daysAgo, o.statusRoll)
+      const status = pickStatus(o.daysAgo, o.statusRoll, o.cancelRoll, cancelProbability(o.payment, subtotal, u.place[1]))
       const createdAt = new Date(now - o.daysAgo * day + o.minutes * 60000 - day / 2)
       const paid = ['PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED'].includes(status)
       await prisma.order.create({
@@ -219,7 +253,7 @@ async function main() {
   }
 }
 
-module.exports = { generatePlan, BUNDLES, USER_COUNT, ORDER_COUNT }
+module.exports = { generatePlan, cancelProbability, BUNDLES, USER_COUNT, ORDER_COUNT }
 
 if (require.main === module) {
   main().catch((e) => { console.error('GAGAL:', e.message || e); process.exit(1) })
