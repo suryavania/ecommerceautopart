@@ -7,9 +7,36 @@
     --color-primary: #E53E1A;   /* merah otomotif */
     --color-accent:  #F97316;   /* oranye aksen    */
   }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  ::selection {
+    background: #fecaca;
+    color: #7f1d1d;
+  }
+
+  /* Cincin fokus yang jelas untuk pengguna keyboard */
+  :focus-visible {
+    outline: 2px solid #dc2626;
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  /* Angka sejajar rapi (harga, stok, jumlah) */
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 @layer utilities {
   .scrollbar-hide::-webkit-scrollbar { display: none; }
   .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }

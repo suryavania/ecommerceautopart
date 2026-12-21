@@ -1,11 +1,12 @@
-// src/app/api/orders/[id]/route.ts — Get & Update status pesanan
+// src/app/api/orders/[id]/route.ts - Get & Update status pesanan
 
 import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { StockError, changeOrderStatus } from '@/lib/stock'
 
-// GET — ambil detail satu order
+// GET - ambil detail satu order
 export async function GET(_req: Request, { params }: { params: { id: string } }) {
   const session = await getServerSession(authOptions)
   if (!session?.user) return NextResponse.json({ message: 'Unauthorized.' }, { status: 401 })
@@ -28,7 +29,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
   return NextResponse.json(order)
 }
 
-// PATCH — update status pesanan
+// PATCH - update status pesanan
 export async function PATCH(request: Request, { params }: { params: { id: string } }) {
   const session = await getServerSession(authOptions)
   if (!session?.user) return NextResponse.json({ message: 'Unauthorized.' }, { status: 401 })
@@ -57,13 +58,16 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     }
   }
 
-  const updated = await prisma.order.update({
-    where: { id: parseInt(params.id) },
-    data: {
-      status,
-      paidAt: status === 'PAID' ? new Date() : undefined,
-    },
-  })
-
-  return NextResponse.json({ message: 'Status berhasil diperbarui.', order: updated })
+  try {
+    // status + stok diubah dalam satu transaksi (batal -> stok kembali)
+    const updated = await prisma.$transaction((tx) => changeOrderStatus(tx, parseInt(params.id), status))
+    if (!updated) return NextResponse.json({ message: 'Pesanan tidak ditemukan.' }, { status: 404 })
+    return NextResponse.json({ message: 'Status berhasil diperbarui.', order: updated })
+  } catch (e) {
+    if (e instanceof StockError) {
+      return NextResponse.json({ message: 'Tidak bisa mengaktifkan kembali pesanan: ' + e.message }, { status: 409 })
+    }
+    console.error(e)
+    return NextResponse.json({ message: 'Terjadi kesalahan server.' }, { status: 500 })
+  }
 }

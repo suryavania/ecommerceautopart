@@ -1,4 +1,4 @@
-// src/app/checkout/page.tsx — Halaman Checkout & Pembayaran
+// src/app/checkout/page.tsx - Halaman Checkout & Pembayaran
 
 'use client'
 import { useState } from 'react'
@@ -7,9 +7,11 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { LockClosedIcon, CheckCircleIcon, TruckIcon, CreditCardIcon } from '@heroicons/react/24/solid'
-import { MapPinIcon, PhoneIcon } from '@heroicons/react/24/outline'
+import { MapPinIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import { useCartStore } from '@/store/cartStore'
 import { formatRupiah } from '@/lib/utils'
+import { calcShipping } from '@/lib/shipping'
+import { stockProblems, useStockSync } from '@/lib/useStockSync'
 import { BCAIcon, MandiriIcon, BNIIcon, CODIcon, QRISIcon } from '@/components/PaymentIcons'
 import SavedAddressPicker from '@/components/SavedAddressPicker'
 import Recommendations from '@/components/Recommendations'
@@ -23,7 +25,6 @@ const PAYMENT_METHODS = [
   { id: 'qris',    label: 'QRIS',               Icon: QRISIcon,    rekening: '',               atasnama: '' },
   { id: 'cod',     label: 'Bayar di Tempat (COD)', Icon: CODIcon,  rekening: '',               atasnama: '' },
 ]
-const ONGKIR = 25000
 
 export default function CheckoutPage() {
   const router  = useRouter()
@@ -37,9 +38,11 @@ export default function CheckoutPage() {
   })
   const [paymentMethod, setPaymentMethod] = useState('bca')
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const { refresh } = useStockSync()
 
   const subtotal = totalPrice()
-  const ongkir   = subtotal >= 500000 ? 0 : ONGKIR
+  const ongkir   = calcShipping(subtotal)
   const total    = subtotal + ongkir
 
   if (!session) return (
@@ -55,21 +58,24 @@ export default function CheckoutPage() {
 
   if (items.length === 0 && step !== 3) return (
     <div className="min-h-[60vh] flex flex-col items-center justify-center text-center px-4">
-      <p className="text-2xl mb-2">🛒</p>
+      
       <p className="font-semibold text-gray-700">Keranjang kamu kosong.</p>
       <Link href="/products" className="text-red-600 underline text-sm mt-2">Mulai belanja</Link>
     </div>
   )
 
+  const problems = stockProblems(items)
+
   const handlePlaceOrder = async () => {
+    if (problems.length > 0) { setError('Ada produk yang stoknya tidak mencukupi. Periksa daftar di bawah.'); return }
+    setError('')
     setLoading(true)
     try {
       const res = await fetch('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          items: items.map(i => ({ productId: i.product.id, quantity: i.quantity, price: i.product.price })),
-          totalAmount: total,
+          items: items.map(i => ({ productId: i.product.id, quantity: i.quantity })),
           paymentMethod,
           ...shipping,
         }),
@@ -78,8 +84,11 @@ export default function CheckoutPage() {
       if (res.ok) {
         clearCart()
         router.push(`/orders/success?orderId=${data.orderId}`)
-      } else alert(data.message || 'Gagal membuat pesanan.')
-    } catch { alert('Terjadi kesalahan jaringan.') }
+      } else {
+        setError(data.message || 'Gagal membuat pesanan.')
+        if (data.code === 'STOCK') { await refresh(); setStep(3) } // stok berubah: perbarui keranjang
+      }
+    } catch { setError('Terjadi kesalahan jaringan. Coba lagi.') }
     finally { setLoading(false) }
   }
 
@@ -89,6 +98,25 @@ export default function CheckoutPage() {
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <h1 className="text-2xl font-black text-gray-900 mb-6">Checkout</h1>
+
+      {(error || problems.length > 0) && (
+        <div role="alert" className="mb-6 flex gap-3 bg-red-50 border border-red-200 text-red-800 rounded-2xl p-4 text-sm">
+          <ExclamationTriangleIcon className="h-5 w-5 flex-shrink-0 mt-0.5" />
+          <div>
+            {error && <p className="font-bold">{error}</p>}
+            {problems.length > 0 && (
+              <ul className="mt-1 list-disc pl-5 space-y-0.5">
+                {problems.map(({ product, quantity }) => (
+                  <li key={product.id}>
+                    {product.stock <= 0 ? `${product.name}: stok habis.` : `${product.name}: stok tersisa ${product.stock} (di keranjang ${quantity}).`}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {problems.length > 0 && <Link href="/cart" className="inline-block mt-2 font-bold underline">Ubah keranjang</Link>}
+          </div>
+        </div>
+      )}
 
       {/* Stepper */}
       <div className="flex items-center mb-8">
@@ -105,7 +133,7 @@ export default function CheckoutPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">
-          {/* ─ STEP 1: PENGIRIMAN ─ */}
+          {/* - STEP 1: PENGIRIMAN - */}
           {step === 1 && (
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
               <div className="flex items-center gap-2 mb-5">
@@ -153,12 +181,12 @@ export default function CheckoutPage() {
                 }}
                 className="mt-6 w-full bg-red-600 hover:bg-red-700 text-white font-bold py-4 rounded-xl transition-colors"
               >
-                Lanjut ke Pembayaran →
+                Lanjut ke Pembayaran &rarr;
               </button>
             </div>
           )}
 
-          {/* ─ STEP 2: PEMBAYARAN ─ */}
+          {/* - STEP 2: PEMBAYARAN - */}
           {step === 2 && (
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
               <div className="flex items-center gap-2 mb-5">
@@ -176,7 +204,7 @@ export default function CheckoutPage() {
                 ))}
               </div>
 
-              {/* Info rekening — tampil sesuai metode dipilih */}
+              {/* Info rekening - tampil sesuai metode dipilih */}
               {(() => {
                 const selected = PAYMENT_METHODS.find(p => p.id === paymentMethod)
                 if (!selected) return null
@@ -205,16 +233,16 @@ export default function CheckoutPage() {
               })()}
               <div className="flex gap-3">
                 <button onClick={() => setStep(1)} className="flex-1 border-2 border-gray-200 text-gray-700 font-bold py-4 rounded-xl hover:bg-gray-50 transition-colors">
-                  ← Kembali
+                  &larr; Kembali
                 </button>
                 <button onClick={() => setStep(3)} className="flex-1 bg-red-600 hover:bg-red-700 text-white font-bold py-4 rounded-xl transition-colors">
-                  Tinjau Pesanan →
+                  Tinjau Pesanan &rarr;
                 </button>
               </div>
             </div>
           )}
 
-          {/* ─ STEP 3: KONFIRMASI ─ */}
+          {/* - STEP 3: KONFIRMASI - */}
           {step === 3 && (
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
               <div className="flex items-center gap-2 mb-5">
@@ -226,7 +254,7 @@ export default function CheckoutPage() {
                   <MapPinIcon className="h-4 w-4 text-gray-500" />
                   <p className="font-bold text-gray-800">Alamat Pengiriman</p>
                 </div>
-                <p className="text-gray-700">{shipping.recipientName} — {shipping.phone}</p>
+                <p className="text-gray-700">{shipping.recipientName} - {shipping.phone}</p>
                 <p className="text-gray-600">{shipping.address}, {shipping.city}, {shipping.province} {shipping.postalCode}</p>
               </div>
               <div className="bg-gray-50 rounded-xl p-4 mb-4 text-sm">
@@ -252,7 +280,7 @@ export default function CheckoutPage() {
                     <Image src={product.image} alt={product.name} width={48} height={48} className="rounded-lg bg-gray-50 object-contain p-1" />
                     <div className="flex-1">
                       <p className="text-sm font-semibold text-gray-800 line-clamp-1">{product.name}</p>
-                      <p className="text-xs text-gray-500">{quantity} pcs × {formatRupiah(product.price)}</p>
+                      <p className="text-xs text-gray-500">{quantity} pcs x {formatRupiah(product.price)}</p>
                     </div>
                     <p className="text-sm font-black text-gray-900">{formatRupiah(product.price * quantity)}</p>
                   </div>
@@ -260,12 +288,12 @@ export default function CheckoutPage() {
               </div>
               <div className="flex gap-3 mt-6">
                 <button onClick={() => setStep(2)} className="flex-1 border-2 border-gray-200 text-gray-700 font-bold py-4 rounded-xl hover:bg-gray-50 transition-colors">
-                  ← Kembali
+                  &larr; Kembali
                 </button>
                 <button
                   onClick={handlePlaceOrder}
-                  disabled={loading}
-                  className="flex-1 bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white font-bold py-4 rounded-xl transition-colors flex items-center justify-center gap-2"
+                  disabled={loading || problems.length > 0}
+                  className="flex-1 bg-green-600 hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-4 rounded-xl transition-colors flex items-center justify-center gap-2"
                 >
                   {loading && <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />}
                   {loading ? 'Memproses...' : 'Bayar Sekarang'}
@@ -282,7 +310,7 @@ export default function CheckoutPage() {
             <div className="space-y-2 text-sm mb-4 max-h-48 overflow-y-auto scrollbar-hide">
               {items.map(({ product, quantity }) => (
                 <div key={product.id} className="flex justify-between text-gray-600">
-                  <span className="line-clamp-1 flex-1 pr-2">{product.name} ×{quantity}</span>
+                  <span className="line-clamp-1 flex-1 pr-2">{product.name} x{quantity}</span>
                   <span className="flex-shrink-0 font-medium">{formatRupiah(product.price * quantity)}</span>
                 </div>
               ))}

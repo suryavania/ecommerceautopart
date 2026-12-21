@@ -53,8 +53,10 @@ export default function Recommendations({
 
   const handleAdd = (rec: Rec) => {
     // Data produk dari API berisi semua kolom produk, sama seperti yang dipakai keranjang.
-    addItem(rec.product as unknown as Parameters<typeof addItem>[0])
-    setAdded((a) => (a.includes(rec.product.id) ? a : [...a, rec.product.id]))
+    if (rec.product.stock <= 0) return
+    if (addItem(rec.product as unknown as Parameters<typeof addItem>[0])) {
+      setAdded((a) => (a.includes(rec.product.id) ? a : [...a, rec.product.id]))
+    }
   }
 
   return (
@@ -95,12 +97,12 @@ export default function Recommendations({
                 <button
                   type="button"
                   onClick={() => handleAdd(rec)}
-                  disabled={isAdded}
+                  disabled={isAdded || p.stock <= 0}
                   className={`mt-3 w-full text-xs font-bold py-2 rounded-lg transition-colors ${
-                    isAdded ? 'bg-green-50 text-green-700' : 'bg-red-600 text-white hover:bg-red-700'
+                    p.stock <= 0 ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : isAdded ? 'bg-green-50 text-green-700' : 'bg-red-600 text-white hover:bg-red-700'
                   }`}
                 >
-                  {isAdded ? 'Masuk keranjang' : '+ Keranjang'}
+                  {p.stock <= 0 ? 'Stok habis' : isAdded ? 'Masuk keranjang' : '+ Keranjang'}
                 </button>
               </div>
             )

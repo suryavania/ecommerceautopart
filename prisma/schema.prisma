@@ -71,6 +71,7 @@ model Order {
   // Payment
   paymentMethod   String      @default("Transfer Bank")
   paidAt          DateTime?
+  stockDeducted   Boolean?   // NULL = pesanan lama, true = stok sudah dikurangi, false = sudah dikembalikan
 
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
