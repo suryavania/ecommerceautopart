@@ -15,11 +15,7 @@ const DAY = 86400000
 
 const PAY = { bca: 'Transfer BCA', mandiri: 'Transfer Mandiri', bni: 'Transfer BNI', qris: 'QRIS', cod: 'COD' }
 const STATUS = { PENDING: 'Menunggu Pembayaran', PAID: 'Dibayar', PROCESSING: 'Diproses', SHIPPED: 'Dikirim', DELIVERED: 'Selesai', CANCELLED: 'Dibatalkan' }
-const JAWA_LAIN = ['DKI Jakarta', 'Jawa Barat', 'Jawa Timur', 'DI Yogyakarta', 'Banten']
 
-function region(p) { return p === 'Jawa Tengah' ? 'Jawa Tengah' : JAWA_LAIN.indexOf(p) >= 0 ? 'Jawa (luar Jateng)' : 'Luar Jawa' }
-function bucketValue(t) { return t < 150000 ? 'Kecil (< Rp150 rb)' : t < 500000 ? 'Sedang (Rp150-500 rb)' : 'Besar (>= Rp500 rb)' }
-function bucketItems(n) { return n <= 1 ? '1 item' : n === 2 ? '2 item' : '3+ item' }
 function wib(d) { return new Date(new Date(d).getTime() + WIB) } // supaya Excel menampilkan jam WIB
 function dayKey(d) { return Math.floor((new Date(d).getTime() + WIB) / DAY) }
 
@@ -71,8 +67,6 @@ function buildWorkbook(ExcelJS, data, nowMs) {
     ['Item Pesanan', 'Satu baris per produk dalam pesanan. Dasar analisis Apriori (keranjang belanja).'],
     ['Produk', 'Katalog produk dengan harga dan stok saat ini.'],
     ['RFM (K-Means)', 'Dataset K-Means: Recency (hari sejak belanja terakhir), Frequency, Monetary. Pesanan batal tidak dihitung.'],
-    ['Naive Bayes', 'Dataset klasifikasi: 4 atribut + kelas Hasil (Batal / Berhasil). Pesanan Menunggu Pembayaran tidak disertakan.'],
-    ['Penjualan Harian', 'Deret waktu untuk Forecasting: jumlah unit, omzet, dan pesanan per hari (tanpa pesanan batal).'],
   ]
   info.forEach((r) => ws0.addRow(r))
   ws0.getRow(1).font = { bold: true, size: 14 }
@@ -118,38 +112,6 @@ function buildWorkbook(ExcelJS, data, nowMs) {
   sheet('RFM (K-Means)', [
     { h: 'ID Pengguna', k: 'id', w: 12 }, { h: 'Nama', k: 'name', w: 26 }, { h: 'Recency (hari)', k: 'r', w: 15 }, { h: 'Frequency (pesanan)', k: 'f', w: 18 }, { h: 'Monetary (Rp)', k: 'm', w: 18, fmt: '#,##0' },
   ], rfm)
-
-  const nb = []
-  orders.forEach((o) => {
-    if (o.status === 'PENDING') return
-    nb.push({ id: o.id, pay: PAY[o.paymentMethod] || o.paymentMethod, reg: region(o.province), val: bucketValue(o.totalAmount), items: bucketItems(o.items.length), cls: o.status === 'CANCELLED' ? 'Batal' : 'Berhasil' })
-  })
-  sheet('Naive Bayes', [
-    { h: 'ID Pesanan', k: 'id', w: 11 }, { h: 'Pembayaran', k: 'pay', w: 18 }, { h: 'Wilayah', k: 'reg', w: 20 }, { h: 'Nilai belanja', k: 'val', w: 24 }, { h: 'Jumlah item', k: 'items', w: 13 }, { h: 'Hasil (kelas)', k: 'cls', w: 13 },
-  ], nb)
-
-  const daily = {}
-  orders.forEach((o) => {
-    if (o.status === 'CANCELLED') return
-    const k = dayKey(o.createdAt)
-    const d = daily[k] || (daily[k] = { unit: 0, omzet: 0, pesanan: 0 })
-    d.pesanan++
-    d.omzet += o.totalAmount
-    o.items.forEach((it) => { d.unit += it.quantity })
-  })
-  const keys = Object.keys(daily).map(Number)
-  const dRows = []
-  if (keys.length > 0) {
-    const lo = Math.min.apply(null, keys)
-    const hi = Math.max.apply(null, keys)
-    for (let k = lo; k <= hi; k++) {
-      const d = daily[k] || { unit: 0, omzet: 0, pesanan: 0 }
-      dRows.push({ date: new Date(k * DAY), unit: d.unit, pesanan: d.pesanan, omzet: d.omzet })
-    }
-  }
-  sheet('Penjualan Harian', [
-    { h: 'Tanggal', k: 'date', w: 14, fmt: 'yyyy-mm-dd' }, { h: 'Unit Terjual', k: 'unit', w: 13 }, { h: 'Jumlah Pesanan', k: 'pesanan', w: 15 }, { h: 'Omzet (Rp)', k: 'omzet', w: 16, fmt: '#,##0' },
-  ], dRows)
 
   return wb
 }

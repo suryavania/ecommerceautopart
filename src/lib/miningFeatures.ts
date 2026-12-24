@@ -1,9 +1,6 @@
 // src/lib/miningFeatures.ts
-// Mengubah data pesanan menjadi fitur untuk Forecasting, K-Means (RFM) dan Naive Bayes.
+// Mengubah data pesanan menjadi fitur RFM untuk K-Means Clustering.
 // Murni (tanpa database) supaya mudah diuji.
-import type { Row } from '@/lib/naiveBayes'
-import type { Scale } from '@/lib/forecasting'
-import { buildSeries, periodIndex } from '@/lib/forecasting'
 
 export interface MiningItem {
   productId: number
@@ -24,61 +21,6 @@ export interface MiningOrder {
 
 export const DAY_MS = 86400000
 const WIB_MS = 7 * 3600 * 1000
-
-// ------------------------------------------------------------ Forecasting
-
-export type Measure = 'unit' | 'omzet' | 'pesanan'
-
-export function orderEvents(orders: MiningOrder[], measure: Measure, productId: number | null): { date: Date; value: number }[] {
-  const out: { date: Date; value: number }[] = []
-  for (let i = 0; i < orders.length; i++) {
-    const o = orders[i]
-    if (o.status === 'CANCELLED') continue
-    if (measure === 'pesanan' && productId === null) {
-      out.push({ date: o.createdAt, value: 1 })
-      continue
-    }
-    let v = 0
-    let hit = false
-    for (let j = 0; j < o.items.length; j++) {
-      const it = o.items[j]
-      if (productId !== null && it.productId !== productId) continue
-      hit = true
-      v += measure === 'unit' ? it.quantity : measure === 'omzet' ? it.price * it.quantity : 1
-    }
-    if (hit) out.push({ date: o.createdAt, value: measure === 'pesanan' ? 1 : v })
-  }
-  return out
-}
-
-// Unit terjual per minggu untuk setiap produk (periode berjalan tidak ikut), panjang sama untuk semua produk.
-export function weeklyUnitsByProduct(orders: MiningOrder[], now: Date): { startIndex: number; length: number; byProduct: Record<number, number[]> } {
-  const cur = periodIndex(now, 'mingguan')
-  let min = Infinity
-  for (let i = 0; i < orders.length; i++) {
-    if (orders[i].status === 'CANCELLED') continue
-    const idx = periodIndex(orders[i].createdAt, 'mingguan')
-    if (idx < cur && idx < min) min = idx
-  }
-  if (!isFinite(min)) return { startIndex: cur, length: 0, byProduct: {} }
-  const length = cur - min
-  const byProduct: Record<number, number[]> = {}
-  for (let i = 0; i < orders.length; i++) {
-    const o = orders[i]
-    if (o.status === 'CANCELLED') continue
-    const idx = periodIndex(o.createdAt, 'mingguan')
-    if (idx >= cur) continue
-    for (let j = 0; j < o.items.length; j++) {
-      const it = o.items[j]
-      if (!byProduct[it.productId]) byProduct[it.productId] = new Array(length).fill(0)
-      byProduct[it.productId][idx - min] += it.quantity
-    }
-  }
-  return { startIndex: min, length, byProduct }
-}
-
-export { buildSeries }
-export type { Scale }
 
 // ------------------------------------------------------------ K-Means (RFM)
 
@@ -142,57 +84,6 @@ export function nameClusters(means: number[][]): ClusterName[] {
     if (r === 0) out[c] = { name: 'Pelanggan Setia', action: 'Pertahankan: beri prioritas layanan, voucher loyalitas, atau akses awal produk baru.', tone: 'green' }
     else if (r === k - 1) out[c] = { name: 'Pelanggan Pasif', action: 'Aktifkan kembali: kirim pengingat servis berkala dan promo khusus agar mau belanja lagi.', tone: 'red' }
     else out[c] = { name: k === 3 ? 'Pelanggan Potensial' : 'Pelanggan Potensial ' + r, action: 'Dorong naik: tawarkan paket bundling dan rekomendasi produk (hasil analisis asosiasi).', tone: r % 2 === 1 ? 'blue' : 'amber' }
-  }
-  return out
-}
-
-// ------------------------------------------------------------ Naive Bayes
-
-export const NB_FEATURES = ['Pembayaran', 'Wilayah', 'Nilai belanja', 'Jumlah item']
-export const NB_CLASS = 'Hasil'
-export const NB_POSITIVE = 'Batal'
-export const NB_NEGATIVE = 'Berhasil'
-
-const PAY_LABEL: Record<string, string> = { bca: 'Transfer BCA', mandiri: 'Transfer Mandiri', bni: 'Transfer BNI', qris: 'QRIS', cod: 'COD' }
-const JAWA_LAIN = ['DKI Jakarta', 'Jawa Barat', 'Jawa Timur', 'DI Yogyakarta', 'Banten']
-
-export function payLabel(id: string): string {
-  return PAY_LABEL[id] || id
-}
-
-export function regionOf(province: string): string {
-  if (province === 'Jawa Tengah') return 'Jawa Tengah'
-  return JAWA_LAIN.indexOf(province) >= 0 ? 'Jawa (luar Jateng)' : 'Luar Jawa'
-}
-
-export function valueBucket(total: number): string {
-  if (total < 150000) return 'Kecil (< Rp150 rb)'
-  if (total < 500000) return 'Sedang (Rp150-500 rb)'
-  return 'Besar (>= Rp500 rb)'
-}
-
-export function itemBucket(n: number): string {
-  return n <= 1 ? '1 item' : n === 2 ? '2 item' : '3+ item'
-}
-
-export function orderFeatures(o: MiningOrder): Row {
-  return {
-    'Pembayaran': payLabel(o.paymentMethod),
-    'Wilayah': regionOf(o.province),
-    'Nilai belanja': valueBucket(o.totalAmount),
-    'Jumlah item': itemBucket(o.items.length),
-  }
-}
-
-// Pesanan yang hasilnya sudah jelas: batal, atau sudah dibayar/diproses/dikirim/selesai.
-export function labelledOrders(orders: MiningOrder[]): { order: MiningOrder; row: Row }[] {
-  const out: { order: MiningOrder; row: Row }[] = []
-  for (let i = 0; i < orders.length; i++) {
-    const o = orders[i]
-    if (o.status === 'PENDING') continue
-    const row = orderFeatures(o)
-    row[NB_CLASS] = o.status === 'CANCELLED' ? NB_POSITIVE : NB_NEGATIVE
-    out.push({ order: o, row })
   }
   return out
 }

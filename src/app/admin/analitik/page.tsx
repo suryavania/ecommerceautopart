@@ -13,19 +13,9 @@ const ITEMS = [
     out: 'Aturan asosiasi dengan support, confidence, dan lift.',
   },
   {
-    href: '/admin/forecasting', tag: 'Prediksi', name: 'Forecasting', question: 'Berapa penjualan minggu depan dan kapan stok habis?',
-    use: 'Perencanaan stok: kapan harus restok dan berapa jumlahnya, berdasarkan ramalan permintaan per produk.',
-    out: 'Perbandingan 8 model (Naive sampai Regresi Linier) dengan MAE, RMSE, MAPE, R2 dan walk-forward validation.',
-  },
-  {
     href: '/admin/kmeans', tag: 'Klastering', name: 'K-Means', question: 'Pelanggan seperti apa saja yang kita punya?',
     use: 'Segmentasi RFM: pelanggan setia, potensial, dan pasif. Menentukan promo yang tepat untuk tiap kelompok.',
     out: 'Klaster dengan centroid, elbow method, silhouette, dan tabel iterasi.',
-  },
-  {
-    href: '/admin/naive-bayes', tag: 'Klasifikasi', name: 'Naive Bayes', question: 'Pesanan mana yang berisiko batal?',
-    use: 'Verifikasi lebih dulu pesanan berisiko tinggi (mis. COD bernilai besar) sebelum barang dikirim.',
-    out: 'Tabel prior dan likelihood, perhitungan langkah demi langkah, confusion matrix, dan skor risiko.',
   },
 ]
 
@@ -35,10 +25,10 @@ export default async function AnalitikPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <Link href="/admin" className="text-xs font-semibold text-gray-500 hover:text-gray-900">&larr; Dashboard</Link>
-      <h1 className="text-2xl font-black text-gray-900 mt-1">Analitik Data Mining</h1>
+      <h1 className="text-2xl font-black text-gray-900 mt-1">Analitik Data Mining: Apriori dan K-Means</h1>
       <p className="text-sm text-gray-500 mt-1 mb-6 max-w-3xl">
-        Empat algoritma data mining diterapkan pada data pesanan AutoPart. Setiap halaman memuat penjelasan algoritma, perhitungan langkah demi langkah,
-        dan verifikasi terhadap contoh pada materi kuliah.
+        Penerapan Algoritma Apriori dan K-Means Clustering untuk Rekomendasi Produk dan Segmentasi Pelanggan pada E-Commerce Sparepart Mobil AutoPart.
+        Setiap halaman memuat penjelasan algoritma, perhitungan langkah demi langkah, dan verifikasi terhadap contoh pada materi kuliah.
       </p>
       <div className="grid md:grid-cols-2 gap-5">
         {ITEMS.map((it) => (
