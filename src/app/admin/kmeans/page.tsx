@@ -65,7 +65,7 @@ export default async function KMeansPage({ searchParams }: { searchParams: SP })
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <Link href="/admin/analitik" className="text-xs font-semibold text-gray-500 hover:text-gray-900">&larr; Analitik Data Mining</Link>
+      <Link href="/admin" className="text-xs font-semibold text-gray-500 hover:text-gray-900">&larr; Dashboard</Link>
       <h1 className="text-2xl font-black text-gray-900 mt-1">Segmentasi Pelanggan (K-Means)</h1>
       <p className="text-sm text-gray-500 mt-1 mb-6 max-w-3xl">
         Mengelompokkan pelanggan yang berperilaku mirip berdasarkan RFM: <b>Recency</b> (berapa hari sejak belanja terakhir),

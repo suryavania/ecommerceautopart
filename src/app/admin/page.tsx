@@ -60,8 +60,8 @@ export default async function AdminPage() {
           <Link href="/admin/association" className="bg-white border border-gray-200 text-gray-800 text-sm font-bold px-4 py-2.5 rounded-xl hover:bg-gray-50 transition-colors">
             Analisis Asosiasi
           </Link>
-          <Link href="/admin/analitik" className="bg-white border border-gray-200 text-gray-800 text-sm font-bold px-4 py-2.5 rounded-xl hover:bg-gray-50 transition-colors">
-            Analitik Data Mining
+          <Link href="/admin/kmeans" className="bg-white border border-gray-200 text-gray-800 text-sm font-bold px-4 py-2.5 rounded-xl hover:bg-gray-50 transition-colors">
+            Analisis K-Means
           </Link>
           <Link href="/admin/products" className="bg-red-600 text-white text-sm font-bold px-4 py-2.5 rounded-xl hover:bg-red-700 transition-colors">
             Kelola Produk
